@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlashDeck · 间隔重复记忆卡</title>
+<style>
+  :root{
+    --bg:#0f1216; --panel:#171c23; --panel2:#1e2530; --line:#2b3440;
+    --fg:#e6ebf2; --dim:#8b97a7;
+    --accent:#4f9cf9; --accent2:#7ee0a3; --warn:#e8a15c; --bad:#e07a7a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--fg);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    min-height:100vh; padding:28px 20px 60px;
+  }
+  .wrap{max-width:860px;margin:0 auto}
+  header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+  h1{font-size:22px;font-weight:600}
+  h1 span{color:var(--accent)}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+  button{
+    background:var(--panel2); color:var(--fg); border:1px solid var(--line);
+    padding:8px 14px; border-radius:6px; cursor:pointer; font-size:13px;
+    transition:border-color .15s, background .15s;
+  }
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.good{background:rgba(126,224,163,.15);border-color:var(--accent2);color:var(--accent2)}
+  button.bad{background:rgba(224,122,122,.12);border-color:var(--bad);color:var(--bad)}
+  .hint{font-size:12px;color:var(--dim);margin-top:6px}
+  .deck-list{display:grid;gap:10px}
+  .deck{
+    background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    padding:14px 16px;cursor:pointer;transition:border-color .15s;
+  }
+  .deck:hover{border-color:var(--accent)}
+  .deck .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .deck h3{font-size:15px;font-weight:600}
+  .deck .meta{font-size:12px;color:var(--dim);margin-top:4px}
+  .deck .due{font-size:12px;padding:3px 9px;border-radius:10px;background:rgba(232,161,92,.15);color:var(--warn)}
+  .deck .due.zero{background:rgba(126,224,163,.12);color:var(--accent2)}
+  .bar{height:6px;background:var(--panel2);border-radius:3px;margin-top:10px;overflow:hidden;display:flex}
+  .bar i{height:100%}
+  .bar .new{background:var(--dim)}
+  .bar .learning{background:var(--warn)}
+  .bar .mastered{background:var(--accent2)}
+  .legend{font-size:11px;color:var(--dim);margin-top:6px;display:flex;gap:14px}
+  .legend b{font-weight:500}
+  /* 学习视图 */
+  .study{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:26px}
+  .progress{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:14px}
+  .card{
+    min-height:220px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+    display:flex;align-items:center;justify-content:center;padding:30px;
+    font-size:19px;line-height:1.7;white-space:pre-wrap;text-align:center;cursor:pointer;
+  }
+  .card .back{color:var(--accent2)}
+  .actions{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+  .empty{text-align:center;color:var(--dim);padding:40px 0}
+  /* 弹窗 */
+  dialog{
+    background:var(--panel);color:var(--fg);border:1px solid var(--line);
+    border-radius:8px;padding:22px;min-width:340px;max-width:92vw;
+  }
+  dialog::backdrop{background:rgba(0,0,0,.55)}
+  dialog h2{font-size:16px;margin-bottom:14px}
+  dialog label{display:block;font-size:12px;color:var(--dim);margin:12px 0 6px}
+  dialog input[type=text], dialog textarea{
+    width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:6px;
+    color:var(--fg);padding:9px 11px;font-size:14px;font-family:inherit;
+  }
+  dialog textarea{min-height:72px;resize:vertical}
+  dialog .foot{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+  .chip{font-size:11px;padding:2px 8px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);color:var(--dim);margin-right:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Flash<span>Deck</span> · 间隔重复记忆卡</h1>
+    <div class="toolbar">
+      <button id="btnExport">导出</button>
+      <button id="btnImport">导入</button>
+      <button id="btnNewDeck" class="primary">＋ 新卡组</button>
+    </div>
+  </header>
+  <div id="view"></div>
+</div>
+
+<dialog id="dlgDeck">
+  <h2 id="dlgDeckTitle">新卡组</h2>
+  <label>卡组名</label>
+  <input type="text" id="inDeckName" placeholder="例如：英语单词 / 面试题">
+  <div class="foot">
+    <button onclick="dlgDeck.close()">取消</button>
+    <button class="primary" id="btnDeckSave">保存</button>
+  </div>
+</dialog>
+
+<dialog id="dlgCard">
+  <h2 id="dlgCardTitle">新卡片</h2>
+  <label>正面（问题）</label>
+  <textarea id="inFront" placeholder="例如：SM-2 算法的间隔如何计算？"></textarea>
+  <label>背面（答案）</label>
+  <textarea id="inBack" placeholder="例如：interval = round(prevInterval × easeFactor)，答错重置为 1 天。"></textarea>
+  <div class="foot">
+    <button onclick="dlgCard.close()">取消</button>
+    <button class="primary" id="btnCardSave">保存</button>
+  </div>
+</dialog>
+
+<input type="file" id="fileImport" accept="application/json" style="display:none">
+
+<script>
+"use strict";
+/* ---------- 存储模型 ----------
+   deck: { id, name, cards:[card], createdAt }
+   card: { id, front, back, ease:2.5, interval:0, due:ts, reps:0, lapses:0 }
+   status: interval===0 → 新卡；interval<21 → 学习中；≥21 → 已掌握
+------------------------------------ */
+const KEY = "flashdeck.v1";
+let decks = load();
+let state = { view:"home", deckId:null, queue:[], idx:0, revealed:false, stats:{again:0,good:0} };
+
+function load(){
+  try{ return JSON.parse(localStorage.getItem(KEY)) || seed(); }
+  catch(e){ return seed(); }
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(decks)); }
+function uid(){ return Math.random().toString(36).slice(2,10); }
+function seed(){
+  const d = { id:uid(), name:"示例 · 前端面试",
+    cards:[
+      mk("HTTP 301 与 302 的区别？","301 永久重定向（搜索引擎更新索引）；302 临时重定向。"),
+      mk("const 声明的对象能修改属性吗？","能。const 约束的是绑定不变，对象内容仍可变；要冻结需 Object.freeze。"),
+      mk("事件委托是什么？","利用事件冒泡，把子元素监听挂到父级，通过 e.target 判断来源，减少监听器数量。")
+    ], createdAt:Date.now() };
+  const arr=[d]; save(); return arr;
+}
+function mk(front,back){
+  return { id:uid(), front, back, ease:2.5, interval:0, due:0, reps:0, lapses:0 };
+}
+const today = ()=>{ const d=new Date(); d.setHours(0,0,0,0); return d.getTime(); };
+function isDue(c){ return c.due <= today(); }
+function statusOf(c){ return c.interval===0 ? "new" : (c.interval<21 ? "learning" : "mastered"); }
+
+/* ---------- SM-2 简化 ---------- */
+function review(card, good){
+  card.reps++;
+  if(good){
+    if(card.interval===0) card.interval=1;
+    else if(card.interval===1) card.interval=6;
+    else card.interval=Math.round(card.interval*card.ease);
+    card.due = today() + card.interval*864e5;
+  }else{
+    card.lapses++;
+    card.interval = 0;
+    card.due = today();          // 今天内再来
+    card.ease = Math.max(1.3, card.ease-0.2);
+  }
+}
+
+/* ---------- 渲染 ---------- */
+const $ = s=>document.querySelector(s);
+const view = $("#view");
+
+function renderHome(){
+  state.view="home";
+  let html = `<div class="deck-list">`;
+  if(!decks.length) html += `<div class="empty">还没有卡组，点右上角「＋ 新卡组」开始。</div>`;
+  for(const d of decks){
+    const due = d.cards.filter(isDue).length;
+    const n = d.cards.filter(c=>statusOf(c)==="new").length;
+    const l = d.cards.filter(c=>statusOf(c)==="learning").length;
+    const m = d.cards.filter(c=>statusOf(c)==="mastered").length;
+    const total = d.cards.length||1;
+    html += `<div class="deck" data-id="${d.id}">
+      <div class="row">
+        <div><h3>${esc(d.name)}</h3>
+          <div class="meta">${d.cards.length} 张 · 新 ${n} / 学习中 ${l} / 已掌握 ${m}</div></div>
+        <div class="due ${due? "":"zero"}">${due? "今日到期 "+due : "今日无到期"}</div>
+      </div>
+      <div class="bar">
+        <i class="new" style="width:${n/total*100}%"></i>
+        <i class="learning" style="width:${l/total*100}%"></i>
+        <i class="mastered" style="width:${m/total*100}%"></i>
+      </div>
+      <div class="legend"><b>■</b> 新卡 <b style="color:var(--warn)">■</b> 学习中 <b style="color:var(--accent2)">■</b> 已掌握
+        <span style="flex:1"></span><span data-del="${d.id}" class="chip" style="cursor:pointer">删除</span></div>
+    </div>`;
+  }
+  html += `</div><div class="hint">提示：删除会同时删除该卡组全部卡片；导出可生成 JSON 备份。</div>`;
+  view.innerHTML = html;
+  view.querySelectorAll(".deck").forEach(el=>{
+    el.addEventListener("click", e=>{
+      if(e.target.dataset.del){ delDeck(e.target.dataset.del); return; }
+      startStudy(el.dataset.id);
+    });
+  });
+}
+
+function renderStudy(){
+  const d = deckById(state.deckId);
+  const q = state.queue;
+  if(state.idx >= q.length){
+    view.innerHTML = `<div class="study">
+      <div class="progress"><span>${esc(d.name)}</span><span>本轮完成</span></div>
+      <div class="empty">本轮 ${q.length} 张已过完 ✓<br>记「不会」 ${state.stats.again} 张 / 「会」 ${state.stats.good} 张</div>
+      <div class="actions">
+        <button onclick="App.home()">返回列表</button>
+        <button class="primary" onclick="App.start('${d.id}')">再来一轮</button>
+      </div></div>`;
+    return;
+  }
+  const c = q[state.idx];
+  view.innerHTML = `<div class="study">
+    <div class="progress"><span>${esc(d.name)}</span><span>${state.idx+1} / ${q.length}</span></div>
+    <div class="card" id="card" title="空格翻卡">${state.revealed
+      ? `<div>${esc(c.front)}<hr style="border-color:var(--line);margin:14px 0"><div class="back">${esc(c.back)}</div></div>`
+      : `<div>${esc(c.front)}</div>`}</div>
+    <div class="actions">${state.revealed
+      ? `<button class="bad" onclick="App.answer(false)">1 · 不会</button>
+         <button class="good" onclick="App.answer(true)">2 · 会</button>`
+      : `<button class="primary" onclick="App.reveal()">翻卡（空格）</button>`}</div>
+    <div class="hint">键位：空格 翻卡 · 1 不会 · 2 会</div>
+  </div>`;
+}
+
+/* ---------- 动作 ---------- */
+function startStudy(id){
+  const d = deckById(id);
+  state = { view:"study", deckId:id, revealed:false, idx:0, stats:{again:0,good:0},
+            queue: d.cards.filter(isDue).sort((a,b)=>a.due-b.due) };
+  if(!state.queue.length){ state.queue = d.cards.slice(); }
+  renderStudy();
+}
+function reveal(){ state.revealed = true; renderStudy(); }
+function answer(good){
+  const c = state.queue[state.idx];
+  review(c, good);
+  good ? state.stats.good++ : state.stats.again++;
+  if(!good) state.queue.push(c);   // 不会的排到本轮末尾再来
+  state.idx++; state.revealed = false;
+  save(); renderStudy();
+}
+function home(){ renderHome(); }
+
+function delDeck(id){
+  if(!confirm("删除该卡组及全部卡片？")) return;
+  decks = decks.filter(d=>d.id!==id); save(); renderHome();
+}
+function deckById(id){ return decks.find(d=>d.id===id); }
+
+/* ---------- 弹窗 ---------- */
+let editDeckId=null, editCardDeckId=null, editCardId=null;
+$("#btnNewDeck").onclick = ()=>{ editDeckId=null; $("#inDeckName").value=""; $("#dlgDeckTitle").textContent="新卡组"; dlgDeck.showModal(); };
+$("#btnDeckSave").onclick = ()=>{
+  const name = $("#inDeckName").value.trim(); if(!name) return;
+  if(editDeckId){ deckById(editDeckId).name=name; }
+  else decks.push({id:uid(), name, cards:[], createdAt:Date.now()});
+  save(); dlgDeck.close(); renderHome();
+};
+$("#btnCardSave").onclick = ()=>{
+  const f=$("#inFront").value.trim(), b=$("#inBack").value.trim();
+  if(!f||!b) return;
+  const d=deckById(editCardDeckId);
+  if(editCardId){ const c=d.cards.find(x=>x.id===editCardId); c.front=f; c.back=b; }
+  else d.cards.push(mk(f,b));
+  save(); dlgCard.close(); openDeckManager(editCardDeckId);
+};
+$("#btnExport").onclick = ()=>{
+  const blob=new Blob([JSON.stringify(decks,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download="flashdeck-backup.json"; a.click();
+};
+$("#btnImport").onclick = ()=>$("#fileImport").click();
+$("#fileImport").onchange = e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{ try{ const arr=JSON.parse(r.result); if(Array.isArray(arr)){ decks=arr; save(); renderHome(); } }catch(err){ alert("JSON 解析失败"); } };
+  r.readAsText(f);
+};
+
+/* 卡组管理视图（点卡片数进入） */
+function openDeckManager(id){
+  const d = deckById(id);
+  state.view="manage"; state.deckId=id;
+  view.innerHTML = `<div class="study">
+    <div class="progress"><span>${esc(d.name)}</span><span>${d.cards.length} 张</span></div>
+    <div class="actions">
+      <button onclick="App.home()">返回</button>
+      <button class="primary" id="mAdd">＋ 加卡片</button>
+      <button id="mRename">重命名</button>
+      <button onclick="App.start('${id}')" ${d.cards.length? "":"disabled"}>开始学习</button>
+    </div>
+    <div class="deck-list" style="margin-top:16px">
+      ${d.cards.map(c=>`<div class="deck" style="cursor:default"><div class="row">
+        <div style="flex:1"><h3 style="font-size:13.5px">${esc(c.front)}</h3>
+        <div class="meta">间隔 ${c.interval} 天 · 复习 ${c.reps} 次 · 遗忘 ${c.lapses} 次</div></div>
+        <span class="chip" data-edit="${c.id}" style="cursor:pointer">编辑</span>
+        <span class="chip" data-delc="${c.id}" style="cursor:pointer">删除</span>
+      </div></div>`).join("") || `<div class="empty">还没有卡片</div>`}
+    </div></div>`;
+  $("#mAdd").onclick=()=>{ editCardDeckId=id; editCardId=null; $("#inFront").value=""; $("#inBack").value=""; $("#dlgCardTitle").textContent="新卡片"; dlgCard.showModal(); };
+  $("#mRename").onclick=()=>{ editDeckId=id; $("#inDeckName").value=d.name; $("#dlgDeckTitle").textContent="重命名卡组"; dlgDeck.showModal(); };
+  view.querySelectorAll("[data-delc]").forEach(el=>el.onclick=()=>{
+    d.cards = d.cards.filter(c=>c.id!==el.dataset.delc); save(); openDeckManager(id);
+  });
+  view.querySelectorAll("[data-edit]").forEach(el=>el.onclick=()=>{
+    editCardDeckId=id; editCardId=el.dataset.edit;
+    const c=d.cards.find(x=>x.id===editCardId);
+    $("#inFront").value=c.front; $("#inBack").value=c.back;
+    $("#dlgCardTitle").textContent="编辑卡片"; dlgCard.showModal();
+  });
+}
+
+function esc(s){ return String(s).replace(/[&<>"]/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m])); }
+
+/* 键盘 */
+document.addEventListener("keydown", e=>{
+  if(state.view!=="study") return;
+  if(e.code==="Space"){ e.preventDefault(); if(!state.revealed) reveal(); }
+  else if(e.key==="1" && state.revealed) answer(false);
+  else if(e.key==="2" && state.revealed) answer(true);
+});
+
+/* 管理入口：在首页点卡片数区域进管理（简化：双击卡组进管理） */
+document.addEventListener("dblclick", e=>{
+  const el = e.target.closest(".deck");
+  if(el && state.view==="home") openDeckManager(el.dataset.id);
+});
+
+window.App = { home, start, reveal, answer };
+renderHome();
+</script>
+</body>
+</html>
