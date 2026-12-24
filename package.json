@@ -1,0 +1,12 @@
+{
+  "name": "flashdeck",
+  "version": "1.0.0",
+  "description": "间隔重复记忆卡 · 纯前端单文件 SM-2 应用",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "start": "python3 -m http.server 8080 || npx --yes http-server -p 8080"
+  },
+  "keywords": ["spaced-repetition", "sm2", "flashcards", "vanilla-js"],
+  "license": "MIT"
+}
