@@ -1,0 +1,32 @@
+[
+  {
+    "name": "云计算基础",
+    "cards": [
+      { "front": "IaaS / PaaS / SaaS 的区别？", "back": "IaaS 给基础设施（虚拟机/网络），PaaS 给运行平台（数据库/中间件），SaaS 直接给软件。用户管理职责依次递减。" },
+      { "front": "对象存储和块存储的核心差异？", "back": "块存储按扇区挂载为磁盘（低延迟、可随机读写）；对象存储按 HTTP API 访问、扁平命名空间、自带元数据，适合海量非结构化数据。" },
+      { "front": "什么是 Region 与 AZ？", "back": "Region 地理区域；AZ 是 Region 内物理隔离的机房，互备容灾，同一 Region 内 AZ 间低延迟互联。" },
+      { "front": "CDN 加速的原理？", "back": "边缘节点缓存源站内容，用户就近取回；回源时按 TTL / 主动刷新同步。" },
+      { "front": "安全组与网络 ACL 的区别？", "back": "安全组是有状态实例级防火墙（只放行规则）；ACL 是子网级无状态规则（可拒绝，规则按序评估）。" },
+      { "front": "弹性伸缩（AS）按什么扩容？", "back": "按指标（CPU/内存/QPS/自定义）、按计划（定时）、按事件（Webhook）三类策略。" }
+    ]
+  },
+  {
+    "name": "HarmonyOS 开发",
+    "cards": [
+      { "front": "ArkTS 与 TypeScript 的关系？", "back": "ArkTS 基于 TS 扩展声明式 UI 与状态管理（@State/@Prop/@Link），同时收紧动态特性以利 AOT。" },
+      { "front": "@State 与 @Prop 的区别？", "back": "@State 组件内部状态；@Prop 单向同步父组件值（拷贝）；@Link 双向同步。" },
+      { "front": "元服务与原子化服务是什么？", "back": "免安装、按需流转的服务形态，打包为 .hap，通过服务中心 / 负一屏触达。" },
+      { "front": "Stage 模型的入口组件？", "back": "UIAbility；在 module.json5 中注册 abilities，由 Want 启动。" },
+      { "front": "hdc 常用命令？", "back": "hdc list targets / hdc shell aa start -a EntryAbility -b <bundle> / hdc file recv …（截图 snapshot_display）" }
+    ]
+  },
+  {
+    "name": "Git 速记",
+    "cards": [
+      { "front": "撤销工作区修改？", "back": "git restore <file>（旧写法 git checkout -- <file>）" },
+      { "front": "撤销最近一次提交但保留改动？", "back": "git reset --soft HEAD~1（保留暂存）；--mixed 保留工作区；--hard 危险，直接丢弃。" },
+      { "front": "cherry-pick 是什么？", "back": "把某个 commit 的改动摘到当前分支，生成新 commit（hash 不同）。" },
+      { "front": "rebase 与 merge 的取舍？", "back": "merge 保留历史分叉；rebase 线性化历史，未推送的本地分支用 rebase 更整洁，公共分支避免 rebase。" }
+    ]
+  }
+]
